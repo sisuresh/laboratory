@@ -50,8 +50,7 @@ export function TransactionDetails({
   const [xdrJson, setXdrJson] = useState<Record<string, unknown> | null>(null);
   const [xdr, setXdr] = useState("");
   const innerTx = tx.feeBump
-    ? // @ts-expect-error fee bump tx has innerTx.
-      tx.envelopeXdr.value().tx().innerTx().value().tx()
+    ? tx.envelopeXdr.value().tx().innerTx().value().tx()
     : tx.envelopeXdr.value().tx();
   const sourceAccount = StrKey.encodeEd25519PublicKey(
     innerTx.sourceAccount().value(),

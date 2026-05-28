@@ -214,11 +214,15 @@ interface CreateStoreOptions {
 // lab that runs on quickstart. This can be enabled by passing
 // `NEXT_PUBLIC_DEFAULT_NETWORK=custom` as an env var.
 const defaultCustomNetwork = {
-  id: "custom",
+  id: "custom" as const,
   label: "Custom",
-  horizonUrl: "http://localhost:8000",
-  rpcUrl: "http://localhost:8000/rpc",
-  passphrase: "Standalone Network ; February 2017",
+  horizonUrl:
+    process.env.NEXT_PUBLIC_CUSTOM_HORIZON_URL ?? "http://localhost:8000",
+  rpcUrl:
+    process.env.NEXT_PUBLIC_CUSTOM_RPC_URL ?? "http://localhost:8000/rpc",
+  passphrase:
+    process.env.NEXT_PUBLIC_CUSTOM_PASSPHRASE ??
+    "Standalone Network ; February 2017",
 };
 
 const initNetwork =
