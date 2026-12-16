@@ -40,6 +40,30 @@ describe("getEnvelopeParts()", () => {
     ]);
   });
 
+  it("normalizes ML-DSA signatures without a public key", () => {
+    const mlDsaSig = "ef".repeat(3309);
+    const { signatures } = getEnvelopeParts({
+      tx_v2: {
+        tx,
+        signatures: [
+          { legacy },
+          {
+            ml_dsa65: {
+              key_id: "cd".repeat(32),
+              scope: "01".repeat(16),
+              signature: mlDsaSig,
+            },
+          },
+        ],
+      },
+    });
+    expect(signatures?.[1]).toEqual({
+      hint: "cdcdcdcd",
+      signature: mlDsaSig,
+      scope: "01".repeat(16),
+    });
+  });
+
   it.each([
     ["V1 inner", { tx: { tx, signatures: [legacy] } }],
     ["V2 inner", v2],

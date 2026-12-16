@@ -71,16 +71,19 @@ export const Signatures = ({
     }
 
     return signatures.map(
-      ({
-        hint,
-        signature,
-        publicKey,
-      }: {
-        hint: string;
-        signature: string;
-        publicKey?: string;
-      }) => {
-        const rowKey = `table-row-${hint}`;
+      (
+        {
+          hint,
+          signature,
+          publicKey,
+        }: {
+          hint: string;
+          signature: string;
+          publicKey?: string;
+        },
+        index: number,
+      ) => {
+        const rowKey = `table-row-${hint}-${index}`;
 
         const signerPubKey =
           publicKey ?? findKeyBySignatureHint(hint, possibleSigners);
