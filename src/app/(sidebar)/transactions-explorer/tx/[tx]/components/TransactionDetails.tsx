@@ -44,10 +44,15 @@ const encodeSourceAccount = (sourceAccount: XDR.MuxedAccount) =>
     ? StrKey.encodeEd25519PublicKey(sourceAccount.ed25519.toBytes())
     : null;
 
-// An envelope is one of three variants. Handling all three means legacy v0
-// envelopes render instead of throwing; v0 predates muxed accounts and carries
-// a raw ed25519 key rather than a MuxedAccount.
+// V2 envelopes (CAP-0091) carry the same Transaction as V1, only the signature
+// list differs. v0 predates muxed accounts and carries a raw ed25519 key.
 const getEnvelopeDetails = (envelope: XDR.TransactionEnvelope) => {
+  const fromTx = (tx: XDR.Transaction, maxFee: bigint | number) => ({
+    sourceAccount: encodeSourceAccount(tx.sourceAccount),
+    seqNum: tx.seqNum,
+    maxFee,
+  });
+
   switch (envelope.type) {
     case "envelopeTypeTxV0":
       return {
@@ -58,19 +63,22 @@ const getEnvelopeDetails = (envelope: XDR.TransactionEnvelope) => {
         maxFee: envelope.v0.tx.fee,
       };
     case "envelopeTypeTx":
-      return {
-        sourceAccount: encodeSourceAccount(envelope.v1.tx.sourceAccount),
-        seqNum: envelope.v1.tx.seqNum,
-        maxFee: envelope.v1.tx.fee,
-      };
+      return fromTx(envelope.v1.tx, envelope.v1.tx.fee);
+    case "envelopeTypeTxV2":
+      return fromTx(envelope.v2.tx, envelope.v2.tx.fee);
     case "envelopeTypeTxFeeBump": {
-      const innerTx = envelope.feeBump.tx.innerTx.v1.tx;
+      const inner = envelope.feeBump.tx.innerTx;
+      const innerTx =
+        inner.type === "envelopeTypeTx" ? inner.v1.tx : inner.v2.tx;
 
-      return {
-        sourceAccount: encodeSourceAccount(innerTx.sourceAccount),
-        seqNum: innerTx.seqNum,
-        maxFee: envelope.feeBump.tx.fee,
-      };
+      return fromTx(innerTx, envelope.feeBump.tx.fee);
+    }
+    case "envelopeTypeTxFeeBumpV2": {
+      const inner = envelope.feeBumpV2.tx.innerTx;
+      const innerTx =
+        inner.type === "envelopeTypeTx" ? inner.v1.tx : inner.v2.tx;
+
+      return fromTx(innerTx, envelope.feeBumpV2.tx.fee);
     }
   }
 };

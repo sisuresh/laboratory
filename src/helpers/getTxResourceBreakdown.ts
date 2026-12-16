@@ -1,5 +1,6 @@
 import { formatLargeNumber } from "@/helpers/formatLargeNumber";
 import { formatFileSize } from "@/helpers/formatFileSize";
+import { getEnvelopeParts } from "@/helpers/getTxData";
 import { NetworkLimits, RpcTxJsonResponse } from "@/types/types";
 
 export interface TxResourceBreakdown {
@@ -134,10 +135,8 @@ export const getTxResourceBreakdown = (
   txResponse: RpcTxJsonResponse,
 ): TxResourceBreakdown => {
   // Get resources from the transaction envelope
-  const feeBumpTx = txResponse?.envelopeJson?.tx_fee_bump;
-  const resources = feeBumpTx
-    ? feeBumpTx.tx?.inner_tx?.tx?.tx?.ext?.v1?.resources
-    : txResponse?.envelopeJson?.tx?.tx?.ext?.v1?.resources;
+  const resources = getEnvelopeParts(txResponse?.envelopeJson).transaction?.ext
+    ?.v1?.resources;
 
   // Get diagnostic events for core metrics
   const diagnosticEvents = txResponse?.diagnosticEventsJson || [];

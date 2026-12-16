@@ -1,17 +1,61 @@
 import { BigNumber } from "bignumber.js";
+import { StrKey } from "@stellar/stellar-sdk";
 import { isSorobanOperationType } from "@/helpers/sorobanUtils";
 import { getTxResultMetaJsonVersionData } from "@/helpers/getTxResultMetaJsonVersionData";
 import { RpcTxJsonResponse } from "@/types/types";
 
-export const getTxData = (txDetails: RpcTxJsonResponse | null) => {
-  const feeBumpTx = txDetails?.envelopeJson?.tx_fee_bump;
+type SignatureJson = {
+  hint: string;
+  signature: string;
+  publicKey?: string;
+};
 
-  const transaction = feeBumpTx
-    ? feeBumpTx.tx?.inner_tx?.tx?.tx
-    : txDetails?.envelopeJson?.tx?.tx;
-  const signatures = feeBumpTx
-    ? feeBumpTx.tx?.inner_tx?.tx?.signatures
-    : txDetails?.envelopeJson?.tx?.signatures;
+// Legacy signatures are `{hint, signature}`. In a V2 envelope (CAP-0091) each
+// entry is wrapped as `{legacy: {...}}` or `{ed25519: {ed25519, signature}}`;
+// keyed ones get the hint of their key (its last 4 bytes) so they render like
+// legacy rows, plus the key itself.
+const normalizeSignatures = (
+  signatures: any[] | undefined,
+): SignatureJson[] | undefined =>
+  signatures?.map((sig) => {
+    if (sig?.legacy) {
+      return sig.legacy;
+    }
+
+    if (sig?.ed25519) {
+      const { ed25519: key, signature } = sig.ed25519;
+      return {
+        hint: key.slice(-8),
+        signature,
+        publicKey: StrKey.encodeEd25519PublicKey(Buffer.from(key, "hex")),
+      };
+    }
+
+    return sig;
+  });
+
+/**
+ * Resolves the transaction, its signatures and the fee bump (if any) from an
+ * RPC `envelopeJson`, for V0/V1 and V2 envelopes and either fee bump inner type.
+ */
+export const getEnvelopeParts = (envelopeJson: any) => {
+  const feeBumpTx = envelopeJson?.tx_fee_bump ?? envelopeJson?.tx_fee_bump_v2;
+  const inner = feeBumpTx?.tx?.inner_tx;
+  const source = feeBumpTx
+    ? (inner?.tx ?? inner?.tx_v2)
+    : (envelopeJson?.tx ?? envelopeJson?.tx_v2);
+
+  return {
+    feeBumpTx,
+    transaction: source?.tx,
+    signatures: normalizeSignatures(source?.signatures),
+  };
+};
+
+export const getTxData = (txDetails: RpcTxJsonResponse | null) => {
+  const { feeBumpTx, transaction, signatures } = getEnvelopeParts(
+    txDetails?.envelopeJson,
+  );
   const operations = transaction?.operations;
 
   const isSorobanTx = () => {
@@ -45,13 +89,9 @@ const feeBreakdown = (txDetails: RpcTxJsonResponse) => {
   );
 
   // Proposed fees
-  const maxFee =
-    txDetails?.envelopeJson?.tx_fee_bump?.tx?.fee ||
-    txDetails?.envelopeJson?.tx?.tx?.fee;
-  const maxResourceFee =
-    txDetails?.envelopeJson?.tx?.tx?.ext?.v1?.resource_fee ||
-    txDetails?.envelopeJson?.tx_fee_bump?.tx?.inner_tx?.tx?.tx?.ext?.v1
-      ?.resource_fee;
+  const { feeBumpTx, transaction } = getEnvelopeParts(txDetails?.envelopeJson);
+  const maxFee = feeBumpTx?.tx?.fee || transaction?.fee;
+  const maxResourceFee = transaction?.ext?.v1?.resource_fee;
   // inclusionFee = maxFee - maxResourceFee
   const inclusionFee = BigNumber(maxFee)
     .minus(maxResourceFee || 0)

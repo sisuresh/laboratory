@@ -52,10 +52,11 @@ const getOperationsJson = (tx: Transaction): ClassicOperationJson[] => {
       StellarXdr.decode(XDR_TYPE_TRANSACTION_ENVELOPE, tx.toXdr()),
     );
 
-    // v1 (`tx`) and the legacy v0 (`tx_v0`) envelopes hold operations in the
-    // same place, under a different key.
+    // v1 (`tx`), v2 (`tx_v2`) and the legacy v0 (`tx_v0`) envelopes hold
+    // operations in the same place, under a different key.
     return (
       envelopeJson?.tx?.tx?.operations ||
+      envelopeJson?.tx_v2?.tx?.operations ||
       envelopeJson?.tx_v0?.tx?.operations ||
       []
     );

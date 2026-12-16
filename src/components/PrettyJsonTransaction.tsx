@@ -33,7 +33,9 @@ export const PrettyJsonTransaction = ({
     headers: getNetworkHeaders(network, "horizon"),
   });
 
-  const isTx = Boolean(json?.tx || json?.tx_fee_bump);
+  const isTx = Boolean(
+    json?.tx || json?.tx_fee_bump || json?.tx_v2 || json?.tx_fee_bump_v2,
+  );
 
   useEffect(() => {
     // Check transaction signatures
