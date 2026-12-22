@@ -8,7 +8,6 @@ type SignatureJson = {
   hint: string;
   signature: string;
   publicKey?: string;
-  scope?: string;
 };
 
 // Legacy signatures are `{hint, signature}`. In a V2 envelope (CAP-0091) each
@@ -35,8 +34,8 @@ const normalizeSignatures = (
     // ML-DSA (CAP-0092) is identified by a key hash, so it has no public key
     // to show or verify against; the hint is the last 4 bytes of the key ID.
     if (sig?.ml_dsa65) {
-      const { key_id: keyId, signature, scope } = sig.ml_dsa65;
-      return { hint: keyId.slice(-8), signature, scope };
+      const { key_id: keyId, signature } = sig.ml_dsa65;
+      return { hint: keyId.slice(-8), signature };
     }
 
     return sig;

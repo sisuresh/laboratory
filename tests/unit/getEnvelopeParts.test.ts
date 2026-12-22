@@ -50,7 +50,6 @@ describe("getEnvelopeParts()", () => {
           {
             ml_dsa65: {
               key_id: "cd".repeat(32),
-              scope: "01".repeat(16),
               signature: mlDsaSig,
             },
           },
@@ -60,7 +59,6 @@ describe("getEnvelopeParts()", () => {
     expect(signatures?.[1]).toEqual({
       hint: "cdcdcdcd",
       signature: mlDsaSig,
-      scope: "01".repeat(16),
     });
   });
 
