@@ -1,5 +1,5 @@
 import { BigNumber } from "bignumber.js";
-import { StrKey } from "@stellar/stellar-sdk";
+import { hash, StrKey } from "@stellar/stellar-sdk";
 import { isSorobanOperationType } from "@/helpers/sorobanUtils";
 import { getTxResultMetaJsonVersionData } from "@/helpers/getTxResultMetaJsonVersionData";
 import { RpcTxJsonResponse } from "@/types/types";
@@ -10,24 +10,28 @@ type SignatureJson = {
   publicKey?: string;
 };
 
-// Legacy signatures are `{hint, signature}`. In a V2 envelope (CAP-0091) each
-// entry is wrapped as `{legacy: {...}}` or `{ed25519: {ed25519, signature}}`;
-// keyed ones get the hint of their key (its last 4 bytes) so they render like
-// legacy rows, plus the key itself.
+// V0/V1 signatures are `{hint, signature}`. In a V2 envelope (CAP-0091) each
+// entry is typed: `{ed25519: {ed25519, signature}}` or `{hash_x: preimage}`.
+// They get the hint their signer key has (its last 4 bytes) so they render like
+// V1 rows, plus the public key if there is one.
 const normalizeSignatures = (
   signatures: any[] | undefined,
 ): SignatureJson[] | undefined =>
   signatures?.map((sig) => {
-    if (sig?.legacy) {
-      return sig.legacy;
-    }
-
     if (sig?.ed25519) {
       const { ed25519: key, signature } = sig.ed25519;
       return {
         hint: key.slice(-8),
         signature,
         publicKey: StrKey.encodeEd25519PublicKey(Buffer.from(key, "hex")),
+      };
+    }
+
+    if (typeof sig?.hash_x === "string") {
+      const signerKey = Buffer.from(hash(Buffer.from(sig.hash_x, "hex")));
+      return {
+        hint: signerKey.toString("hex").slice(-8),
+        signature: sig.hash_x,
       };
     }
 
